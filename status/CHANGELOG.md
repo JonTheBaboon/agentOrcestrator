@@ -14,6 +14,7 @@
 ### Changed
 
 - Restricted the existing empty `.env` file to owner-only permissions.
+- Published the initial Kandev implementation to `main` and verified the matching remote commit hash.
 
 ### Fixed
 

@@ -2,9 +2,9 @@
 
 ## Result
 
-**Push preflight passed** — 2026-12-25.
+**SUCCESS WITH LIMITATIONS** — 2026-12-25.
 
-GitHub authenticated the supplied PAT and allowed repository reads. The first authenticated Git receive-pack discovery request returned HTTP 403. After the credential was updated, authentication and repository checks passed again, and Git receive-pack returned HTTP 200 with a valid service advertisement. The remote still had no branches. Initial push is authorized to proceed.
+GitHub authenticated the supplied PAT and allowed repository reads. The first authenticated Git receive-pack discovery request returned HTTP 403. After the credential was updated, authentication and repository checks passed again, and Git receive-pack returned HTTP 200 with a valid service advertisement. The initial push to `main` succeeded and upstream tracking was configured. The local and remote commit hashes matched and the working tree was clean immediately after the push.
 
 ## GitHub verification
 
@@ -41,11 +41,19 @@ The PAT is stored under `GIYHUB_PAT` in `.env`. The verification process mapped 
 | ShellCheck | SKIP — unavailable |
 | Existing `scripts/verify.sh` | PASS — 13 checks, zero failures |
 | Kandev readiness and persistent mount | PASS — running at `http://127.0.0.1:38429` |
-| Staging, commit and push | Pending initial push |
-| Local/remote commit hash equality and clean working tree | Pending initial push |
+| Staging, commit and push | PASS — 17 reviewed files committed and pushed |
+| Local/remote commit hash equality and clean working tree | PASS — both hashes matched; working tree clean after initial push |
 
 The named volume holds the runtime data outside Git. The pending repository files consist of scripts, documentation, configuration examples and the local runtime association record. Logs, Python caches and `.env` are ignored. No Kandev lifecycle mutation was required. Podman continues to report its existing BoltDB deprecation warning.
 
-## Remaining work
+## Initial commit
 
-Review the staged files, create the requested initial commit, push `main`, and verify matching hashes and a clean working tree. Record the results in a follow-up documentation pull request.
+- Branch: `main`
+- Commit: `cf53ae429ff7c6321c2573a613aa1ff7bfed541c`
+- Message: `feat: initialize Kandev installation and lifecycle management`
+- Upstream: `origin/main`
+- Push verification: successful remote ref lookup with matching commit hash.
+
+## Remaining limitations
+
+The earlier branch protection endpoint returned HTTP 403, and ShellCheck remains unavailable. The repository is public. Repository visibility and permissions were preserved. This follow-up documentation update is intended for review through a pull request.
