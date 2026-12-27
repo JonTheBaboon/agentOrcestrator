@@ -6,10 +6,10 @@ Date: 2026-12-27. Kandev v0.110.0, Default Workspace.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Dedicated workspace PAT | PASS | Kandev status reports authenticated, active PAT connection, account `JonTheBaboon`, host `github.com` |
-| Repository discovery | PASS | Workspace provider search returned private `JonTheBaboon/northernExplorers` |
+| Dedicated workspace PAT | PASS | Kandev status reports authenticated, active PAT connection to `github.com` |
+| Repository discovery | PASS | Workspace provider search returned the intended private development repository |
 | Repository access | PASS | Provider inspection returned the verified owner, repository, credential-free HTTPS locator and default branch |
-| Target remote | PASS | `https://github.com/JonTheBaboon/northernExplorers.git` matches local checkout and Kandev registration |
+| Target remote | PASS | Credential-free HTTPS locator matches local checkout and Kandev registration |
 | Default branch metadata | PASS | `main` from GitHub and registered repository |
 | Initial commit and actual `main` ref | BLOCKED | Provider branch listing returned zero branches. Local checkout also reports unborn `main` and no HEAD commit. |
 | Managed workspace policy | PASS | `task_git_credentials_mode=managed`, scope `all` |
@@ -35,8 +35,8 @@ The supported version-specific API operations use the `/api/v1` prefix:
 | Read connection metadata | `GET /github/status?workspace_id=<id>` |
 | Read task Git policy and scope | `GET /github/workspace-settings?workspace_id=<id>` |
 | Set policy if needed | `PUT /github/workspace-settings` with `workspace_id` and `task_git_credentials_mode: "managed"` |
-| Search accessible repositories | `GET /github/repos?workspace_id=<id>&q=northernExplorers&limit=20` |
-| List GitHub branches | `GET /github/repos/JonTheBaboon/northernExplorers/branches?workspace_id=<id>` |
+| Search accessible repositories | `GET /github/repos?workspace_id=<id>&q=<repository>&limit=20` |
+| List GitHub branches | `GET /github/repos/<owner>/<repository>/branches?workspace_id=<id>` |
 | Inspect canonical repository identity (read-only) | `POST /workspaces/<id>/repositories/remote-selection/inspect` with `remote_url` and `provider: "github"` |
 | Register verified provider repository | `POST /workspaces/<id>/repositories/remote-selection` with returned descriptor |
 | Registration inventory and details | `GET /workspaces/<id>/repositories`, `GET /repositories/<id>`, `GET /repositories/<id>/branches` |
@@ -46,7 +46,7 @@ The supported version-specific API operations use the `/api/v1` prefix:
 
 Kandev v0.110.0 uses agentctl as an on-demand Git credential helper in newly launched task processes with managed workspace credentials. The broker binds leases to task and repository scope. Its `gh` shim supports workspace-authenticated commands. The PAT stays inside Kandev. The existing managed policy required no change, and no executor credential override was configured. The supported registration path re-verifies the provider identity and deduplicates repository rows, but explicitly does not clone or create tasks. Clone materialization is part of eligible task/session execution. Source defines a workspace/provider-scoped clone path under the configured repo-clone base; no actual target directory or clone ownership exists to verify yet.
 
-The remaining prerequisite is an operator-authorized initial commit in northernExplorers. Once it exists, the first authorized Worktree task can materialize and verify the persistent clone under `/data` and exercise authenticated HTTPS Git access. No development task or initialization commit was created in Phase 02.1.
+The remaining prerequisite at the end of Phase 02.1 was an operator-authorized initial commit in the development repository. Once it exists, the first authorized Worktree task can materialize and verify the persistent clone under `/data` and exercise authenticated HTTPS Git access. No development task or initialization commit was created in Phase 02.1.
 
 ## Source review
 

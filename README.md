@@ -100,6 +100,8 @@ See [local configuration](config/README.md) for the installed Quickfix, Feature 
 
 ### Development repository connection
 
-The dedicated fine-grained PAT is connected in Default Workspace and the private `JonTheBaboon/northernExplorers` repository is registered. Managed workspace Git credentials are selected and Worktree is the workspace default. The repository currently has no branches or commits. Kandev materializes its persistent clone during an eligible task launch after the repository has an initial commit. The infrastructure `.env` and both host checkouts stay outside the container. Claude authentication may remain pending while Codex handles every active role.
+The dedicated fine-grained PAT is connected in Default Workspace and the private development repository is registered. Managed workspace Git credentials are selected and Worktree is the workspace default. Phase 02.2 bootstrapped the development repository's `main` branch. Kandev materializes its persistent clone during the first manually initiated eligible task. The infrastructure `.env` and both host checkouts stay outside the container. Claude authentication may remain pending while Codex handles every active role.
+
+Keep the private repository locator in ignored `config/executors/worktree.local.json`. For another installation, create that file locally with a credential-free HTTPS `repository_url` and restrict it to owner-only permissions. The tracked executor template deliberately leaves the locator blank. See the [release report](status/phase-02.2-release-report.md).
 
 See the [Phase 02.1 implementation report](status/phase-02.1-implementation-report.md), [workflow reconciliation report](status/phase-02.1-workflow-reconciliation.md), and [GitHub verification report](status/phase-02.1-github-verification.md) for evidence and remaining limitations.

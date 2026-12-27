@@ -5,7 +5,7 @@ This directory is the local source of truth for Phase 02.1 workflows. Container 
 - `workflows/*.yaml` contains portable workflow skeletons (JSON syntax, which is valid YAML).
 - `prompts/*.md` contains the role instructions embedded into the rendered workflows.
 - `agents/assignments.json` maps roles to existing Kandev agent profiles. Change a role to `claude` only after that profile is ready.
-- `executors/worktree.json` identifies the target workspace, repository and desired executor/credential policy. It is an operator configuration record, not an upstream Kandev schema.
+- `executors/worktree.json` identifies the target workspace and desired executor/credential policy. It is an operator configuration record rather than an upstream Kandev schema. Keep the actual private repository locator in ignored `executors/worktree.local.json`, containing `{"repository_url": "https://github.com/OWNER/REPOSITORY.git"}` with no credentials. Restrict its permissions to `0600`. The public template intentionally leaves the URL blank.
 - `workflows/exports/` contains derived portable imports. Refresh them using `--export` after changing local sources or assignments.
 
 Run `python3 scripts/sync-config.py --validate` offline. PyYAML is required for parsing authored YAML and reading live exports (`python3 -m pip show PyYAML` checks availability; install using the distribution's `python3-yaml` package if needed).
@@ -23,6 +23,8 @@ Startup uses `KANDEV_SYNC_MODE=apply` by default. Exit zero indicates successful
 ### Ownership and recovery
 
 The filename stem is the stable workflow configuration identifier. Step names are stable local keys within a workflow. `status/workflow-runtime/mappings.json` records server, workspace, workflow ID and each step ID after a verified creation. The file and apply lock are local, ignored by Git and owner-only. Existing unmapped workflows are collisions even when the name and description match. Renamed or replaced workflows and changed step identities require operator review.
+
+If an existing agent profile is renamed in Kandev, a verified local `status/workflow-runtime/profile-identities.json` record can retain the original profile identity. Each entry is keyed by the configured profile alias and contains its configured agent, original profile name and immutable profile ID. Establish the ID from verified prior metadata before using this mechanism. A conflicting name or missing ID fails closed. This local record is owner-only and ignored by Git, and does not change the role assignment or live profile.
 
 Before changing a mapped workflow, the adapter exports the actual definition and captures IDs and visible task associations under `status/backups/workflows/<timestamp>-<identifier>/`. Files are mode `0600`; directories are `0700`. Portable YAML is a configuration backup and cannot restore internal IDs or task history by reimporting.
 

@@ -13,7 +13,7 @@ flowchart LR
   W --> E[Portable YAML exports]
   S -->|Read-only metadata and preview| K[Kandev v0.110.0]
   E -->|Operator import or in-place edit| K
-  K -->|Dedicated workspace GitHub credentials| G[northernExplorers on GitHub]
+  K -->|Dedicated workspace GitHub credentials| G[Private development repository]
   K --> V[(Persistent /data clone and worktrees)]
 ```
 
@@ -27,7 +27,7 @@ The infrastructure checkout is authoritative. The adapter renders the local sour
 | Codex | Container executable at `/data/.npm-global/bin/codex`; login status exit 0; `codexMainModell` enabled |
 | Claude | Container executable at `/data/.npm-global/bin/claude`; auth status exit 1; `ClaudeMainModell` preserved |
 | Worktree executor | API lists type `worktree`, ID `exec-worktree` |
-| Development repository | Local checkout origin verified as `https://github.com/JonTheBaboon/northernExplorers.git` |
+| Development repository | Local checkout origin verified against the intended private GitHub repository |
 | Workspace | Default Workspace, one existing Development workflow and zero registered repositories |
 | GitHub workspace integration and managed credentials | Supported by matching upstream executor documentation; actual connection state and clone not verified |
 | Repository discovery and clone | Deferred until operator connects dedicated PAT; no host working tree mounted |
@@ -62,7 +62,7 @@ The startup update uses bounded `git pull --ff-only` only on a clean main branch
 
 ## Operator actions
 
-1. Configure the dedicated GitHub PAT manually within the Kandev workspace integration for northernExplorers. Select managed workspace credentials and verify connection, discovery, clone and Worktree selection in the UI. See the [matching executor documentation](https://github.com/kdlbs/kandev/blob/v0.110.0/docs/public/executors.md).
+1. Configure the dedicated GitHub PAT manually within the Kandev workspace integration for the development repository. Select managed workspace credentials and verify connection, discovery, clone and Worktree selection in the UI. See the [matching executor documentation](https://github.com/kdlbs/kandev/blob/v0.110.0/docs/public/executors.md).
 2. Import the three generated workflow files individually in the Default Workspace and verify the Codex profile mapping. For subsequent changes, edit existing workflows in place and preserve step identities. Follow the [local configuration guide](../config/README.md).
 3. Retain Claude configuration until corporate authentication can be completed through the approved organizational process.
 

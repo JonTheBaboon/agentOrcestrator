@@ -14,7 +14,7 @@
 - Local Quickfix, Feature Development and DevOps workflow definitions, role prompts, agent assignments and Worktree configuration, plus version-validated portable imports.
 - Isolated Phase 02 regression tests and [architecture report](phase-02-architecture-report.md).
 - Phase 02.1 provisioning with profile-bound import, persistent local identity mappings, protected backups, safe in-place updates, recovery and startup `KANDEV_SYNC_MODE`.
-- Registered the private northernExplorers GitHub repository through Kandev's existing dedicated workspace connection and selected Worktree as workspace default.
+- Registered the private development repository through Kandev's existing dedicated workspace connection and selected Worktree as workspace default.
 - [Phase 02.1 implementation](phase-02.1-implementation-report.md), [workflow reconciliation](phase-02.1-workflow-reconciliation.md) and [GitHub verification](phase-02.1-github-verification.md) reports.
 
 ### Changed
@@ -32,6 +32,9 @@
 - Kept GitHub credentials out of container configuration, command arguments, generated reports, and Git remotes.
 - Defaulted host exposure to `127.0.0.1` and prohibited privileged/runtime-socket mounts in the implementation.
 - Ignored runtime workflow-ID mappings and backup directories, and protected their permissions.
+- Phase 02.2 moved the private development repository locator and runtime association to ignored local configuration, expanded temporary and credential exclusions, and minimized machine-specific details in published reports.
+- Phase 02.2 preserved the existing Codex assignment across a profile display-name change using a verified local immutable identity record, and verified all three workflows remained unchanged.
+- Bootstrapped the private development repository with technology-neutral README, agent instructions and ignore rules; verified its remote `main` and discovery in Kandev. See the [release report](phase-02.2-release-report.md).
 
 ### Known Limitations
 
@@ -39,4 +42,4 @@
 - Phase 01.1 initially encountered HTTP 403 for Git receive-pack. A subsequent PAT check succeeded with HTTP 200 and a valid service advertisement.
 - See the Phase 01 report for host runtime and validation limitations.
 - Structural workflow changes and ambiguous ownership are deferred. The step update API has no cross-workflow atomic transaction or step-description field.
-- NorthernExplorers is registered but has no initial commit. Actual authenticated clone/worktree launch and Git write permissions remain unverified. Claude authentication remains pending.
+- The development repository has been bootstrapped on `main`. Actual Kandev task-scoped clone/worktree launch and dedicated PAT write permissions remain pending until an authorized task is initiated. Claude authentication remains pending.

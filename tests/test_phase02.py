@@ -85,6 +85,34 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(self.reconcile(), 1)
         self.assertEqual(len(self.api.writes), 3)
 
+    def test_private_repository_locator_is_local_only(self):
+        from unittest.mock import patch
+        config = self.path / "config"
+        shutil.copytree(ROOT / "config", config, ignore=shutil.ignore_patterns("worktree.local.json"))
+        override = config / "executors/worktree.local.json"
+        with patch.object(SYNC, "ROOT", config):
+            self.assertEqual(SYNC.load_sources()[2]["repository_url"], "")
+            override.write_text(json.dumps({"repository_url": "https://github.com/example/private-repo.git"}))
+            self.assertEqual(SYNC.load_sources()[2]["repository_url"], "https://github.com/example/private-repo.git")
+            override.write_text(json.dumps({"repository_url": "https://user:placeholder@github.com/example/private-repo.git"}))
+            with self.assertRaises(ValueError):
+                SYNC.load_sources()
+
+    def test_verified_profile_identity_survives_rename(self):
+        self.assertEqual(self.reconcile(), 0)
+        before = copy.deepcopy(self.api.identities())
+        profile = self.api.agents[0]["profiles"][0]
+        profile["name"] = "Renamed Codex"
+        for workflow in self.api.workflows.values():
+            for step in workflow["steps"]:
+                if step.get("agent_profile"):
+                    step["agent_profile"]["profile_name"] = profile["name"]
+        pin = {"codex": {"agent": "codex-acp", "profile": "codexMainModell", "id": "codex-id"}}
+        (self.path / "runtime/profile-identities.json").write_text(json.dumps(pin))
+        self.assertEqual(self.reconcile("status"), 0)
+        self.assertEqual(len(self.api.writes), 3)
+        self.assertEqual(self.api.identities(), before)
+
     def test_partial_update_resumes_from_verified_identities(self):
         self.assertEqual(self.reconcile(), 0)
         baseline = copy.deepcopy(self.api.identities())

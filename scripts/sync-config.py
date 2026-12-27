@@ -33,6 +33,17 @@ def load_sources():
     import yaml
     assignments = json.loads((ROOT / "agents/assignments.json").read_text())
     executor = json.loads((ROOT / "executors/worktree.json").read_text())
+    local_executor = ROOT / "executors/worktree.local.json"
+    if local_executor.is_file():
+        override = json.loads(local_executor.read_text())
+        if set(override) != {"repository_url"}:
+            raise ValueError("Local executor override may specify only repository_url")
+        executor.update(override)
+    target = executor.get("repository_url", "")
+    if target:
+        parsed_target = urlparse(target)
+        if parsed_target.scheme != "https" or parsed_target.hostname != "github.com" or parsed_target.username or parsed_target.password or parsed_target.query or parsed_target.fragment or not parsed_target.path:
+            raise ValueError("Repository locator must be a credential-free GitHub HTTPS URL")
     documents = []
     names = set()
     for path in sorted((ROOT / "workflows").glob("*.yaml")):
@@ -126,8 +137,10 @@ class Kandev:
             raise
 
 
-def bind_profiles(documents, assignments, agents):
+def bind_profiles(documents, assignments, agents, identities=None):
+    identities = identities or {}
     profiles = {}
+    profiles_by_id = {}
     for agent in agents:
         for profile in agent.get("profiles", []):
             if profile.get("enabled"):
@@ -135,13 +148,27 @@ def bind_profiles(documents, assignments, agents):
                 if key in profiles:
                     raise ValueError("Ambiguous enabled agent profile")
                 profiles[key] = profile
+                if profile.get("id"):
+                    profiles_by_id[profile["id"]] = (agent["name"], profile)
     bindings = {}
     for _, document in documents:
         for step in document["workflows"][0]["steps"]:
             if step["name"] in HUMAN_STEPS:
                 continue
-            selection = assignments["profiles"][assignments["roles"][step["name"]]]
+            alias = assignments["roles"][step["name"]]
+            selection = assignments["profiles"][alias]
             profile = profiles.get((selection["agent"], selection["profile"]))
+            # A local, explicitly verified immutable ID preserves an existing
+            # assignment when its display name is changed in Kandev. Never
+            # select another profile merely because its name is similar.
+            if alias in identities:
+                identity = identities[alias]
+                if identity["agent"] != selection["agent"] or identity["profile"] != selection["profile"]:
+                    raise ValueError("Local profile identity does not match the configured assignment")
+                resolved = profiles_by_id.get(identity["id"])
+                if not resolved or resolved[0] != selection["agent"] or (profile and profile["id"] != identity["id"]):
+                    raise ValueError("Verified local profile identity is unavailable or conflicts with the configured name")
+                profile = resolved[1]
             if profile is None or not profile.get("id"):
                 raise ValueError(f"Enabled profile unavailable: {selection['profile']}")
             step["agent_profile"] = {key: value for key, value in {
@@ -379,8 +406,11 @@ def reconcile(api, documents, assignments, executor, export_dir=None, mode="dry-
     registered = api.get("/api/v1/executors")["executors"]
     print("[OK] Worktree executor available" if any(x["type"] == "worktree" for x in registered) else "[WARN] Worktree executor missing")
     repositories = api.get(base + "/repositories")["repositories"]
-    target = executor["repository_url"]
-    print("[OK] Development repository registered" if any(r.get("remote_url") == target for r in repositories) else "[WARN] Development repository not registered")
+    target = executor.get("repository_url", "")
+    if target:
+        print("[OK] Development repository registered" if any(r.get("remote_url") == target for r in repositories) else "[WARN] Development repository not registered")
+    else:
+        print("[WARN] Development repository locator not configured locally")
     # Integration metadata is optional; the local config never depends on GitHub.
     try:
         query = urlencode({"workspace_id": workspace})
@@ -391,7 +421,9 @@ def reconcile(api, documents, assignments, executor, export_dir=None, mode="dry-
         print("[OK] Managed workspace Git credentials selected" if settings.get("task_git_credentials_mode") == "managed" else "[WARN] Managed workspace Git credentials not selected")
     except Exception:
         print("[WARN] GitHub integration status unavailable; continuing with local configuration")
-    bindings = bind_profiles(documents, assignments, api.get("/api/v1/agents")["agents"])
+    identity_path = state_dir / "profile-identities.json"
+    identities = json.loads(identity_path.read_text()) if identity_path.is_file() else {}
+    bindings = bind_profiles(documents, assignments, api.get("/api/v1/agents")["agents"], identities)
     if export_dir:
         export_dir.mkdir(parents=True, exist_ok=True)
         for filename, document in documents:

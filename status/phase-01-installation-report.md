@@ -14,8 +14,8 @@ Detected on 2026-12-25 (Europe/Stockholm):
 |---|---|
 | Operating system | Ubuntu 26.04.1 LTS |
 | Architecture | x86_64 / amd64 |
-| User | `josor` (UID/GID 1000) |
-| Repository filesystem | 234 GiB total, 100 GiB available at discovery |
+| User | Non-root workstation account |
+| Repository filesystem | Sufficient space available at discovery |
 | Git | 2.53.0 |
 | Bash | 5.3.9 |
 | Python | 3.14.4 |
@@ -27,7 +27,7 @@ Detected on 2026-12-25 (Europe/Stockholm):
 | Initial working tree | `.gitignore` untracked; no staged files |
 | Initial Kandev state | No container, no `kandev-data` volume, no TCP 38429 listener |
 
-The managed execution sandbox could not access `/run/user/1000/libpod` or netlink. Host-level runtime checks were therefore executed with explicit approval. This was an execution-environment restriction, not a Podman failure.
+The managed execution sandbox could not access the user's Podman runtime directory or netlink. Host-level runtime checks were therefore executed with explicit approval. This was an execution-environment restriction, not a Podman failure.
 
 ## Implementation Summary
 

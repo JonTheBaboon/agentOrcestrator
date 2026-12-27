@@ -1,6 +1,6 @@
 {
   "workspace": "Default Workspace",
   "executor_type": "worktree",
-  "repository_url": "https://github.com/JonTheBaboon/northernExplorers.git",
+  "repository_url": "",
   "git_credentials_mode": "managed"
 }
