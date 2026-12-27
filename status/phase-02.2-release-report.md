@@ -12,10 +12,10 @@ The private development repository was empty locally and remotely. Its first com
 
 | Repository | Visibility | Branch | Result |
 |---|---|---|---|
-| Infrastructure | Public | `main` | Existing base matched origin; PAT authenticated, receive-pack returned HTTP 200; release push pending final verification |
+| Infrastructure | Public | `main` | Existing base matched origin; PAT authenticated, receive-pack returned HTTP 200; release pushed successfully, local and remote release hashes matched, working tree clean |
 | Development | Private | `main` | Requested initial bootstrap commit pushed with existing authorized host credentials; local and remote hashes matched; working tree clean |
 
-The private repository's exact locator and commit hash are omitted from this public report. They are available in the local development checkout and operator handoff. The infrastructure release commit will use `feat: implement Kandev workflow provisioning and startup automation`.
+The private repository's exact locator and commit hash are omitted from this public report. They are available in the local development checkout and operator handoff. The infrastructure release commit is `ee9e0945f04d5e09557f4d031990e4e6c3917630` (`feat: implement Kandev workflow provisioning and startup automation`). It was pushed as a fast-forward from the verified Phase 02.1 base, and the remote ref was read back successfully. This final verification record is published in a documentation follow-up; its own commit hash is reported in the operator handoff.
 
 ## Verification
 
