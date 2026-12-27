@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "type": "kandev_workflow",
+  "workflows": [{
+    "name": "Quickfix",
+    "description": "Managed by agentOrcestrator: quickfix",
+    "steps": [
+      {"name": "Backlog", "position": 0, "color": "bg-gray-500", "is_start_step": true, "allow_manual_move": true, "events": {}},
+      {"name": "Investigation", "position": 1, "color": "bg-blue-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Implementation", "position": 2, "color": "bg-blue-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Review", "position": 3, "color": "bg-purple-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Pull Request", "position": 4, "color": "bg-purple-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Approval", "position": 5, "color": "bg-yellow-500", "allow_manual_move": true, "events": {}},
+      {"name": "Done", "position": 6, "color": "bg-green-500", "allow_manual_move": true, "complete_task_on_enter": true, "events": {}}
+    ]
+  }]
+}

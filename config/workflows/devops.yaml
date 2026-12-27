@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "type": "kandev_workflow",
+  "workflows": [{
+    "name": "DevOps",
+    "description": "Managed by agentOrcestrator: devops",
+    "steps": [
+      {"name": "Backlog", "position": 0, "color": "bg-gray-500", "is_start_step": true, "allow_manual_move": true, "events": {}},
+      {"name": "Analysis", "position": 1, "color": "bg-blue-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Plan Approval", "position": 2, "color": "bg-yellow-500", "allow_manual_move": true, "events": {}},
+      {"name": "Implementation", "position": 3, "color": "bg-blue-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Validation", "position": 4, "color": "bg-green-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Security Review", "position": 5, "color": "bg-purple-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Pull Request", "position": 6, "color": "bg-purple-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Approval", "position": 7, "color": "bg-yellow-500", "allow_manual_move": true, "events": {}},
+      {"name": "Done", "position": 8, "color": "bg-green-500", "allow_manual_move": true, "complete_task_on_enter": true, "events": {}}
+    ]
+  }]
+}

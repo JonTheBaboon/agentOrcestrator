@@ -18,7 +18,7 @@ python3 scripts/github-check.py
 
 The scripts target Linux with Bash 4.3+, Python 3, curl, Git, and either rootless Podman or an accessible Docker daemon. Rootless Podman is preferred because it limits daemon privileges; Docker is used only when Podman is unavailable or explicitly selected. The official image supports Linux amd64 and arm64.
 
-The host publishes `127.0.0.1:38429` to Kandev's internal TCP 38429. The container is not privileged, uses neither host networking nor a runtime socket, and receives no GitHub token. The official `/ready` endpoint supplies readiness. The named volume preserves the SQLite database, worktrees, tasks, sessions, CLI home, logs, and related runtime state.
+The host publishes `127.0.0.1:38429` to Kandev's internal TCP 38429. The container is not privileged, uses neither host networking nor a runtime socket, and receives no infrastructure GitHub token through its environment. Kandev manages its separately configured workspace connection internally. The official `/ready` endpoint supplies readiness. The named volume preserves the SQLite database, worktrees, tasks, sessions, CLI home, logs, and related runtime state.
 
 ## Prerequisites
 
@@ -78,3 +78,28 @@ For reproducibility, replace `latest` with a release tag in `KANDEV_VERSION`, or
 - This phase does not configure agents, mount a runtime socket, enable reboot services, or exercise GitHub writes.
 
 The next phases can add reviewed Kandev application configuration, backup automation, systemd/Quadlet startup, pinned upgrade procedures, and explicitly authorized agent workflows.
+
+## Phase 02.1 startup and local workflows
+
+The startup script optionally checks for a fast-forward infrastructure update, checks agent login status, validates the local workflow definitions, compares them with Kandev, and opens Firefox on the host. A failed optional step emits a warning and leaves the ready service running.
+
+```bash
+./scripts/start.sh
+./scripts/start.sh --no-pull --no-sync --no-browser --no-agent-check
+python3 scripts/sync-config.py --validate
+python3 scripts/sync-config.py --dry-run
+python3 scripts/sync-config.py --apply
+python3 scripts/sync-config.py --status
+python3 scripts/sync-config.py --export
+python3 -m unittest discover -s tests -v
+```
+
+The defaults are `KANDEV_AUTO_PULL=true`, `KANDEV_AUTO_SYNC=true`, `KANDEV_SYNC_MODE=apply`, `KANDEV_OPEN_BROWSER=true`, `KANDEV_BROWSER=firefox`, `KANDEV_VERIFY_AGENTS=true`, and `KANDEV_GIT_TIMEOUT=15`. Sync modes are `validate`, `dry-run`, `apply`, and `disabled`. `KANDEV_AUTO_SYNC=false` or `--no-sync` also disables reconciliation. Pull uses existing non-interactive Git credentials and a bounded fast-forward-only update. Dirty, non-main, unavailable, or diverged checkouts preserve their local contents. When an update changes startup files, the script reloads once with pull disabled.
+
+See [local configuration](config/README.md) for the installed Quickfix, Feature Development and DevOps workflows. Reconciliation on v0.110.0 creates missing definitions after profile-bound import preview and updates supported prompt, profile, color and session-policy changes in place. Local runtime mappings establish ownership, and pre-update backups preserve the portable definition and IDs. Review unsupported or structural changes manually. A failed reconciliation leaves the service running.
+
+### Development repository connection
+
+The dedicated fine-grained PAT is connected in Default Workspace and the private `JonTheBaboon/northernExplorers` repository is registered. Managed workspace Git credentials are selected and Worktree is the workspace default. The repository currently has no branches or commits. Kandev materializes its persistent clone during an eligible task launch after the repository has an initial commit. The infrastructure `.env` and both host checkouts stay outside the container. Claude authentication may remain pending while Codex handles every active role.
+
+See the [Phase 02.1 implementation report](status/phase-02.1-implementation-report.md), [workflow reconciliation report](status/phase-02.1-workflow-reconciliation.md), and [GitHub verification report](status/phase-02.1-github-verification.md) for evidence and remaining limitations.

@@ -1,0 +1,190 @@
+{
+  "version": 2,
+  "type": "kandev_workflow",
+  "workflows": [
+    {
+      "name": "Feature Development",
+      "description": "Managed by agentOrcestrator: feature-development",
+      "steps": [
+        {
+          "name": "Backlog",
+          "position": 0,
+          "color": "bg-gray-500",
+          "is_start_step": true,
+          "allow_manual_move": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "show_in_command_panel": false,
+          "profile_session_end_policy": "park",
+          "stage_type": "hold"
+        },
+        {
+          "name": "Specification",
+          "position": 1,
+          "color": "bg-blue-500",
+          "allow_manual_move": true,
+          "show_in_command_panel": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "profile_session_end_policy": "park",
+          "prompt": "{{task_prompt}}\n\nClarify the requirements, acceptance criteria, implementation plan, risks, and test strategy. Present the plan for human approval before implementation. Do not edit files or perform remote writes.",
+          "profile_session_start_policy": "reuse",
+          "stage_type": "work",
+          "agent_profile": {
+            "agent_name": "Codex",
+            "profile_name": "codexMainModell",
+            "model": "gpt-6.3-astra",
+            "mode": "agent-full-access"
+          }
+        },
+        {
+          "name": "Plan Approval",
+          "position": 2,
+          "color": "bg-yellow-500",
+          "allow_manual_move": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "show_in_command_panel": false,
+          "profile_session_end_policy": "park",
+          "stage_type": "approval"
+        },
+        {
+          "name": "Implementation",
+          "position": 3,
+          "color": "bg-blue-500",
+          "allow_manual_move": true,
+          "show_in_command_panel": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "profile_session_end_policy": "park",
+          "prompt": "{{task_prompt}}\n\nImplement the approved scope in the Kandev-managed worktree. Preserve unrelated work, follow repository instructions, run relevant regression checks, and document decisions. Do not push or create a pull request without explicit task authorization. Never push directly to main, merge automatically or deploy without explicit operator authorization.",
+          "profile_session_start_policy": "reuse",
+          "stage_type": "work",
+          "agent_profile": {
+            "agent_name": "Codex",
+            "profile_name": "codexMainModell",
+            "model": "gpt-6.3-astra",
+            "mode": "agent-full-access"
+          }
+        },
+        {
+          "name": "Testing",
+          "position": 4,
+          "color": "bg-green-500",
+          "allow_manual_move": true,
+          "show_in_command_panel": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "profile_session_end_policy": "park",
+          "prompt": "{{task_prompt}}\n\nRun relevant automated tests and targeted regression checks. Record actual results, investigate failures, and distinguish unexecuted tests from passes. Preserve unrelated state.",
+          "profile_session_start_policy": "reuse",
+          "stage_type": "work",
+          "agent_profile": {
+            "agent_name": "Codex",
+            "profile_name": "codexMainModell",
+            "model": "gpt-6.3-astra",
+            "mode": "agent-full-access"
+          }
+        },
+        {
+          "name": "Code Review",
+          "position": 5,
+          "color": "bg-purple-500",
+          "allow_manual_move": true,
+          "show_in_command_panel": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "profile_session_end_policy": "park",
+          "prompt": "{{task_prompt}}\n\nIndependently review the diff and relevant repository context against the task and plan. Identify concrete correctness, regression, maintainability, and testing findings with file locations. Give an explicit pass or fail verdict. If blocking findings remain, the operator must move the task to Rework and return it for review before Pull Request. Do not silently approve, rewrite implementation or advance the task.",
+          "profile_session_start_policy": "new",
+          "stage_type": "review",
+          "agent_profile": {
+            "agent_name": "Codex",
+            "profile_name": "codexMainModell",
+            "model": "gpt-6.3-astra",
+            "mode": "agent-full-access"
+          }
+        },
+        {
+          "name": "Rework",
+          "position": 6,
+          "color": "bg-orange-500",
+          "allow_manual_move": true,
+          "show_in_command_panel": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "profile_session_end_policy": "park",
+          "prompt": "{{task_prompt}}\n\nAddress the blocking review findings and run the relevant regression tests. Return the task for independent code review before the operator considers a pull request.",
+          "profile_session_start_policy": "reuse",
+          "stage_type": "work",
+          "agent_profile": {
+            "agent_name": "Codex",
+            "profile_name": "codexMainModell",
+            "model": "gpt-6.3-astra",
+            "mode": "agent-full-access"
+          }
+        },
+        {
+          "name": "Pull Request",
+          "position": 7,
+          "color": "bg-purple-500",
+          "allow_manual_move": true,
+          "show_in_command_panel": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "profile_session_end_policy": "park",
+          "prompt": "{{task_prompt}}\n\nPrepare the proposed pull request title, summary, test evidence, documentation and known risks. Confirm the review passed. Wait for explicit operator initiation and authorization before any commit, push or pull request creation. Never push directly to main, merge automatically or deploy.",
+          "profile_session_start_policy": "reuse",
+          "stage_type": "work",
+          "agent_profile": {
+            "agent_name": "Codex",
+            "profile_name": "codexMainModell",
+            "model": "gpt-6.3-astra",
+            "mode": "agent-full-access"
+          }
+        },
+        {
+          "name": "Approval",
+          "position": 8,
+          "color": "bg-yellow-500",
+          "allow_manual_move": true,
+          "events": {},
+          "complete_task_on_enter": false,
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "show_in_command_panel": false,
+          "profile_session_end_policy": "park",
+          "stage_type": "approval"
+        },
+        {
+          "name": "Done",
+          "position": 9,
+          "color": "bg-green-500",
+          "allow_manual_move": true,
+          "complete_task_on_enter": true,
+          "events": {},
+          "disable_unclassified_fallback": false,
+          "is_start_step": false,
+          "show_in_command_panel": false,
+          "profile_session_end_policy": "park",
+          "stage_type": "custom"
+        }
+      ]
+    }
+  ]
+}

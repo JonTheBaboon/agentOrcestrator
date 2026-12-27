@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "type": "kandev_workflow",
+  "workflows": [{
+    "name": "Feature Development",
+    "description": "Managed by agentOrcestrator: feature-development",
+    "steps": [
+      {"name": "Backlog", "position": 0, "color": "bg-gray-500", "is_start_step": true, "allow_manual_move": true, "events": {}},
+      {"name": "Specification", "position": 1, "color": "bg-blue-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Plan Approval", "position": 2, "color": "bg-yellow-500", "allow_manual_move": true, "events": {}},
+      {"name": "Implementation", "position": 3, "color": "bg-blue-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Testing", "position": 4, "color": "bg-green-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Code Review", "position": 5, "color": "bg-purple-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Rework", "position": 6, "color": "bg-orange-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Pull Request", "position": 7, "color": "bg-purple-500", "allow_manual_move": true, "show_in_command_panel": true, "events": {}},
+      {"name": "Approval", "position": 8, "color": "bg-yellow-500", "allow_manual_move": true, "events": {}},
+      {"name": "Done", "position": 9, "color": "bg-green-500", "allow_manual_move": true, "complete_task_on_enter": true, "events": {}}
+    ]
+  }]
+}

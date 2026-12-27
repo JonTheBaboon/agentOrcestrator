@@ -4,3 +4,5 @@
 *.log
 __pycache__/
 *.pyc
+status/backups/workflows/
+status/workflow-runtime/

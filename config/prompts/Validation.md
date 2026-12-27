@@ -1,0 +1,1 @@
+Validate the requested infrastructure change using safe, isolated checks where possible. Record outcomes, rollback considerations, and unresolved risks. Do not deploy or perform remote writes without explicit operator authorization.

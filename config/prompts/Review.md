@@ -1,0 +1,1 @@
+Independently review the fix, test evidence and security implications. Identify blocking findings explicitly. Return failed reviews to implementation for correction. The operator must approve advancement to Pull Request.

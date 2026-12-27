@@ -1,0 +1,22 @@
+{
+  "profiles": {
+    "codex": {"agent": "codex-acp", "profile": "codexMainModell"},
+    "claude": {"agent": "claude-acp", "profile": "ClaudeMainModell"}
+  },
+  "roles": {
+    "Analysis": "codex",
+    "Planning": "codex",
+    "Implementation": "codex",
+    "Testing": "codex",
+    "Code Review": "codex",
+    "Security Review": "codex",
+    "Documentation": "codex",
+    "PR Preparation": "codex",
+    "Investigation": "codex",
+    "Review": "codex",
+    "Specification": "codex",
+    "Rework": "codex",
+    "Pull Request": "codex",
+    "Validation": "codex"
+  }
+}

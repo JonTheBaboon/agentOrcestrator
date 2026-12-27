@@ -64,6 +64,13 @@ load_config() {
   set_config KANDEV_PORT 38429
   set_config KANDEV_RESTART_POLICY unless-stopped
   set_config KANDEV_STARTUP_TIMEOUT 120
+  set_config KANDEV_AUTO_PULL true
+  set_config KANDEV_AUTO_SYNC true
+  set_config KANDEV_SYNC_MODE apply
+  set_config KANDEV_OPEN_BROWSER true
+  set_config KANDEV_BROWSER firefox
+  set_config KANDEV_VERIFY_AGENTS true
+  set_config KANDEV_GIT_TIMEOUT 15
   set_config GITHUB_TOKEN ''
   set_config GITHUB_OWNER ''
   set_config GITHUB_REPOSITORY ''
@@ -94,6 +101,13 @@ validate_config() {
   [[ $KANDEV_VERSION != *[[:space:]]* && -n $KANDEV_VERSION ]] || die "Invalid KANDEV_VERSION"
   [[ $KANDEV_BIND_ADDRESS =~ ^[A-Za-z0-9:.%-]+$ ]] || die "Invalid KANDEV_BIND_ADDRESS"
   [[ $KANDEV_RESTART_POLICY =~ ^(no|always|unless-stopped|on-failure(:[0-9]+)?)$ ]] || die "Invalid KANDEV_RESTART_POLICY"
+  local setting
+  for setting in KANDEV_AUTO_PULL KANDEV_AUTO_SYNC KANDEV_OPEN_BROWSER KANDEV_VERIFY_AGENTS; do
+    [[ ${!setting} =~ ^(true|false)$ ]] || die "$setting must be true or false"
+  done
+  [[ $KANDEV_GIT_TIMEOUT =~ ^[1-9][0-9]{0,3}$ ]] || die "KANDEV_GIT_TIMEOUT must be a positive integer (up to 9999)"
+  [[ $KANDEV_SYNC_MODE =~ ^(validate|dry-run|apply|disabled)$ ]] || die "Invalid KANDEV_SYNC_MODE"
+  [[ $KANDEV_BROWSER =~ ^[A-Za-z0-9_.-]+$ && $KANDEV_BROWSER != -* ]] || die "Invalid KANDEV_BROWSER executable name"
 }
 
 image_reference() {

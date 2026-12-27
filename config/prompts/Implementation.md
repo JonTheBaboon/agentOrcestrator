@@ -1,0 +1,1 @@
+Implement the approved scope in the Kandev-managed worktree. Preserve unrelated work, follow repository instructions, run relevant regression checks, and document decisions. Do not push or create a pull request without explicit task authorization. Never push directly to main, merge automatically or deploy without explicit operator authorization.

@@ -1,0 +1,1 @@
+Prepare the proposed pull request title, summary, test evidence, documentation and known risks. Confirm the review passed. Wait for explicit operator initiation and authorization before any commit, push or pull request creation. Never push directly to main, merge automatically or deploy.
