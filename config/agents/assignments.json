@@ -1,22 +1,27 @@
 {
   "profiles": {
     "codex": {"agent": "codex-acp", "profile": "codexMainModell"},
-    "claude": {"agent": "claude-acp", "profile": "ClaudeMainModell"}
+    "claude": {"agent": "claude-acp", "profile": "ClaudeMainModell"},
+    "analyst": {"agent": "codex-acp", "profile": "Codex-Analyst", "mode": "read-only", "provision_from": "codex"},
+    "developer": {"agent": "codex-acp", "profile": "Codex-Developer", "mode": "workspace-write", "provision_from": "codex"},
+    "tester": {"agent": "codex-acp", "profile": "Codex-Tester", "mode": "workspace-write", "provision_from": "codex"},
+    "reviewer": {"agent": "codex-acp", "profile": "Codex-Reviewer", "mode": "read-only", "provision_from": "codex"},
+    "publisher": {"agent": "codex-acp", "profile": "Codex-Publisher", "mode": "workspace-write", "provision_from": "codex"}
   },
   "roles": {
-    "Analysis": "codex",
-    "Planning": "codex",
-    "Implementation": "codex",
-    "Testing": "codex",
-    "Code Review": "codex",
-    "Security Review": "codex",
-    "Documentation": "codex",
-    "PR Preparation": "codex",
-    "Investigation": "codex",
-    "Review": "codex",
-    "Specification": "codex",
-    "Rework": "codex",
-    "Pull Request": "codex",
-    "Validation": "codex"
+    "Analysis": "analyst",
+    "Planning": "analyst",
+    "Implementation": "developer",
+    "Testing": "tester",
+    "Code Review": "reviewer",
+    "Security Review": "reviewer",
+    "Documentation": "developer",
+    "PR Preparation": "publisher",
+    "Investigation": "analyst",
+    "Review": "reviewer",
+    "Specification": "analyst",
+    "Rework": "developer",
+    "Pull Request": "publisher",
+    "Validation": "tester"
   }
 }

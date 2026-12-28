@@ -1,1 +1,1 @@
-Investigate the reported problem, identify its root cause, and propose the smallest safe change and regression checks. Report findings without editing files or performing remote writes.
+Inspect the assigned task and its actual Worktree. Identify the root cause or required changes and propose the smallest implementation and regression checks. Publish findings in the task conversation for Implementation. Do not edit files, commit, push or create a pull request. Stop and wait for the operator to move the task.

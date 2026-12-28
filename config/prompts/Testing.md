@@ -1,1 +1,1 @@
-Run relevant automated tests and targeted regression checks. Record actual results, investigate failures, and distinguish unexecuted tests from passes. Preserve unrelated state.
+Read the approved specification and Implementation findings in the task history. Run relevant automated tests and targeted regression checks in the assigned worktree. Record actual results, failures, commands and unexecuted checks in the task conversation for Code Review. Preserve unrelated state and avoid implementation edits, commits, pushes or pull requests. Wait for the operator to move the task.

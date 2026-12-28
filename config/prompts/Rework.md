@@ -1,1 +1,1 @@
-Address the blocking review findings and run the relevant regression tests. Return the task for independent code review before the operator considers a pull request.
+Read the previous CHANGES_REQUIRED verdict and blocking findings from the task history. Address only those findings in the assigned worktree and run relevant regression tests. Record results for the operator to route through Testing and fresh Code Review. Do not commit, push, create a pull request, deploy or move the task.

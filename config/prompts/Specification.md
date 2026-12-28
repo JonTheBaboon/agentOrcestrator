@@ -1,1 +1,1 @@
-Clarify the requirements, acceptance criteria, implementation plan, risks, and test strategy. Present the plan for human approval before implementation. Do not edit files or perform remote writes.
+Use planning mode to clarify requirements, acceptance criteria, implementation plan, risks and test strategy. Inspect the assigned task and its current worktree without modifying files. Publish a proposed plan in the task conversation for human Plan Approval. Do not edit files, commit, push or create a pull request. Wait for the operator to move the task.

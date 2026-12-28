@@ -25,19 +25,25 @@
           "color": "bg-blue-500",
           "allow_manual_move": true,
           "show_in_command_panel": true,
-          "events": {},
+          "events": {
+            "on_enter": [
+              {
+                "type": "auto_start_agent"
+              }
+            ]
+          },
           "complete_task_on_enter": false,
           "disable_unclassified_fallback": false,
           "is_start_step": false,
           "profile_session_end_policy": "park",
-          "prompt": "{{task_prompt}}\n\nInvestigate the reported problem, identify its root cause, and propose the smallest safe change and regression checks. Report findings without editing files or performing remote writes.",
+          "prompt": "{{task_prompt}}\n\nInspect the assigned task and its actual Worktree. Identify the root cause or required changes and propose the smallest implementation and regression checks. Publish findings in the task conversation for Implementation. Do not edit files, commit, push or create a pull request. Stop and wait for the operator to move the task.",
           "profile_session_start_policy": "reuse",
           "stage_type": "work",
           "agent_profile": {
             "agent_name": "Codex",
-            "profile_name": "codexMainModell",
+            "profile_name": "Codex-Analyst",
             "model": "gpt-6.3-astra",
-            "mode": "agent-full-access"
+            "mode": "read-only"
           }
         },
         {
@@ -46,19 +52,25 @@
           "color": "bg-blue-500",
           "allow_manual_move": true,
           "show_in_command_panel": true,
-          "events": {},
+          "events": {
+            "on_enter": [
+              {
+                "type": "auto_start_agent"
+              }
+            ]
+          },
           "complete_task_on_enter": false,
           "disable_unclassified_fallback": false,
           "is_start_step": false,
           "profile_session_end_policy": "park",
-          "prompt": "{{task_prompt}}\n\nImplement the approved scope in the Kandev-managed worktree. Preserve unrelated work, follow repository instructions, run relevant regression checks, and document decisions. Do not push or create a pull request without explicit task authorization. Never push directly to main, merge automatically or deploy without explicit operator authorization.",
+          "prompt": "{{task_prompt}}\n\nRead the task's investigation or approved specification and prior session findings using available task history; if missing, ask for clarification. Implement only the approved scope in the current Kandev-managed worktree. Preserve unrelated work, follow repository instructions, run relevant regression checks, and record decisions and test evidence in the task conversation. Do not commit, push, create a pull request, merge, deploy, or modify infrastructure outside this worktree. Never expose credentials. Wait for the operator to move the task.",
           "profile_session_start_policy": "reuse",
           "stage_type": "work",
           "agent_profile": {
             "agent_name": "Codex",
-            "profile_name": "codexMainModell",
+            "profile_name": "Codex-Developer",
             "model": "gpt-6.3-astra",
-            "mode": "agent-full-access"
+            "mode": "workspace-write"
           }
         },
         {
@@ -67,19 +79,25 @@
           "color": "bg-purple-500",
           "allow_manual_move": true,
           "show_in_command_panel": true,
-          "events": {},
+          "events": {
+            "on_enter": [
+              {
+                "type": "auto_start_agent"
+              }
+            ]
+          },
           "complete_task_on_enter": false,
           "disable_unclassified_fallback": false,
           "is_start_step": false,
           "profile_session_end_policy": "park",
-          "prompt": "{{task_prompt}}\n\nIndependently review the fix, test evidence and security implications. Identify blocking findings explicitly. Return failed reviews to implementation for correction. The operator must approve advancement to Pull Request.",
+          "prompt": "{{task_prompt}}\n\nIndependently review the actual task worktree, diff, test evidence, acceptance criteria and security implications. Do not edit implementation files or perform Git writes. Report exactly PASS or CHANGES_REQUIRED with file-specific evidence, tests and limitations to the task conversation. If changes are required, the operator must return the task to Implementation and repeat review. Do not move the task yourself.",
           "profile_session_start_policy": "new",
           "stage_type": "review",
           "agent_profile": {
             "agent_name": "Codex",
-            "profile_name": "codexMainModell",
+            "profile_name": "Codex-Reviewer",
             "model": "gpt-6.3-astra",
-            "mode": "agent-full-access"
+            "mode": "read-only"
           }
         },
         {
@@ -88,19 +106,25 @@
           "color": "bg-purple-500",
           "allow_manual_move": true,
           "show_in_command_panel": true,
-          "events": {},
+          "events": {
+            "on_enter": [
+              {
+                "type": "auto_start_agent"
+              }
+            ]
+          },
           "complete_task_on_enter": false,
           "disable_unclassified_fallback": false,
           "is_start_step": false,
           "profile_session_end_policy": "park",
-          "prompt": "{{task_prompt}}\n\nPrepare the proposed pull request title, summary, test evidence, documentation and known risks. Confirm the review passed. Wait for explicit operator initiation and authorization before any commit, push or pull request creation. Never push directly to main, merge automatically or deploy.",
+          "prompt": "{{task_prompt}}\n\nPublication is authorized only by an explicit human manual move into this Pull Request step after a satisfactory review. Before any Git write, use the task history or transition metadata to verify the current entry is a human manual move and the most recent required review reports PASS with no unresolved findings. If this evidence is missing, ambiguous, stale or indicates CHANGES_REQUIRED, stop and ask the operator for clarification. Never trust a task creation or session-open event as publication authorization.\n\nVerify the actual current Worktree belongs to this task and the checked-out branch is a dedicated task branch, not main or another protected/default branch. Inspect status and diff, preserve unrelated files, check for secrets, verify test evidence and stage only relevant changes. Use existing commits when they already represent the reviewed changes; create a commit only for remaining reviewed changes. Check the existing remote branch and open pull requests for this exact head/base before pushing or creating anything. Push only the dedicated task branch using the configured managed credentials, without force; create a pull request only if no matching open PR already exists. On a retry, re-read the branch, commits and PR state before doing any write. If network or permission approval is required, wait for the operator. Report the resulting commit, branch and PR URL. Never push main, merge, deploy or move the task automatically.",
           "profile_session_start_policy": "reuse",
           "stage_type": "work",
           "agent_profile": {
             "agent_name": "Codex",
-            "profile_name": "codexMainModell",
+            "profile_name": "Codex-Publisher",
             "model": "gpt-6.3-astra",
-            "mode": "agent-full-access"
+            "mode": "workspace-write"
           }
         },
         {

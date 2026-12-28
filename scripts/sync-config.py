@@ -21,12 +21,40 @@ STATE_DIR = ROOT.parent / "status/workflow-runtime"
 BACKUP_DIR = ROOT.parent / "status/backups/workflows"
 HUMAN_STEPS = {"Backlog", "Plan Approval", "Approval", "Done"}
 REVIEW_STEPS = {"Review", "Code Review", "Security Review"}
-SAFE_FIELDS = {"prompt", "color", "agent_profile", "profile_session_start_policy", "profile_session_end_policy", "disable_unclassified_fallback"}
+SAFE_FIELDS = {"prompt", "color", "agent_profile", "profile_session_start_policy", "profile_session_end_policy", "disable_unclassified_fallback", "events"}
+RESTRICTED_MODES = {"read-only", "workspace-write"}
 STEP_DEFAULTS = {"prompt": "", "events": {}, "is_start_step": False, "show_in_command_panel": False,
                  "allow_manual_move": False, "auto_archive_after_hours": 0, "auto_advance_requires_signal": False,
                  "cancel_triggers_turn_complete": False, "complete_task_on_enter": False,
                  "disable_unclassified_fallback": False, "wip_limit": 0,
                  "profile_session_start_policy": "reuse", "profile_session_end_policy": "park", "stage_type": "custom"}
+
+
+def validate_events(events):
+    """Only the v0.110.0 entry/exit actions that cannot advance a task."""
+    events = events or {}
+    if not isinstance(events, dict) or set(events) - {"on_enter", "on_exit"}:
+        raise ValueError("Unmanaged event trigger or automatic transition")
+    for trigger, actions in events.items():
+        if not isinstance(actions, list):
+            raise ValueError("Events must be ordered action lists")
+        seen = set()
+        for action in actions:
+            kind = action.get("type")
+            allowed = {"auto_start_agent", "enable_plan_mode", "reset_agent_context", "set_session_mode"} if trigger == "on_enter" else {"disable_plan_mode"}
+            if kind not in allowed or kind in seen or set(action) - {"type", "config"}:
+                raise ValueError("Unsupported or duplicate event action")
+            seen.add(kind)
+            config = action.get("config", {})
+            if kind == "set_session_mode":
+                if not isinstance(config, dict) or set(config) != {"mode"} or config["mode"] not in RESTRICTED_MODES:
+                    raise ValueError("Unsupported session permission mode")
+            elif config not in ({}, None):
+                raise ValueError("Unexpected action configuration")
+        if "auto_start_agent" in seen and actions[-1]["type"] != "auto_start_agent":
+            raise ValueError("Auto-start must be the final entry action")
+    if any(a["type"] == "enable_plan_mode" for a in events.get("on_enter", [])) and not any(a["type"] == "disable_plan_mode" for a in events.get("on_exit", [])):
+        raise ValueError("Planning steps require explicit plan-mode cleanup on exit")
 
 
 def load_sources():
@@ -67,8 +95,9 @@ def load_sources():
             for field in ("is_start_step", "show_in_command_panel", "allow_manual_move", "disable_unclassified_fallback", "complete_task_on_enter", "auto_advance_requires_signal", "cancel_triggers_turn_complete"):
                 if field in step and type(step[field]) is not bool:
                     raise ValueError(f"Non-boolean workflow field: {field}")
-            if not isinstance(step.get("color"), str) or not step["color"].startswith("bg-") or step.get("events") not in ({}, None):
-                raise ValueError(f"Invalid color or automatic event in {path.name}")
+            if not isinstance(step.get("color"), str) or not step["color"].startswith("bg-"):
+                raise ValueError(f"Invalid color in {path.name}")
+            validate_events(step.get("events"))
             if step.get("complete_task_on_enter", False) != (step["name"] == "Done"):
                 raise ValueError(f"Completion is allowed only at Done: {path.name}")
             step.setdefault("complete_task_on_enter", False)
@@ -80,13 +109,18 @@ def load_sources():
                 raise ValueError("Invalid session end policy")
             role = step["name"]
             if role in HUMAN_STEPS:
-                if step.get("agent_profile") or step.get("show_in_command_panel"):
+                if step.get("agent_profile") or step.get("show_in_command_panel") or any((step.get("events") or {}).values()):
                     raise ValueError(f"Human-only step contains an agent assignment: {role}")
                 step["stage_type"] = "approval" if role.endswith("Approval") else "hold" if role == "Backlog" else "custom"
                 continue
             profile = assignments["profiles"][assignments["roles"][role]]
             if not profile["agent"] or not profile["profile"]:
                 raise ValueError(f"Invalid profile assignment: {role}")
+            for action in (step.get("events") or {}).get("on_enter", []):
+                if action["type"] == "auto_start_agent" and profile.get("mode") not in RESTRICTED_MODES:
+                    raise ValueError(f"Automated step requires a restricted profile: {role}")
+                if action["type"] == "set_session_mode" and action["config"]["mode"] != profile.get("mode"):
+                    raise ValueError(f"Step mode conflicts with the assigned restricted profile: {role}")
             step["prompt"] = "{{task_prompt}}\n\n" + (ROOT / "prompts" / f"{role}.md").read_text().strip()
             step.setdefault("profile_session_start_policy", "new" if role in REVIEW_STEPS else "reuse")
             if step["profile_session_start_policy"] not in {"new", "reuse"} or (role in REVIEW_STEPS and step["profile_session_start_policy"] != "new"):
@@ -123,18 +157,39 @@ class Kandev:
 
     def write(self, path, method, data):
         if not ((method == "POST" and path.endswith("/workflows/import")) or
+                (method == "POST" and path.startswith("/api/v1/agents/") and path.endswith("/profiles")) or
                 (method == "PUT" and path.startswith("/api/v1/workflow/steps/"))):
             raise ValueError("Unsupported workflow mutation")
-        return self.request(path, method, json.dumps(data).encode(), False, "application/json")
+        headers = {}
+        if method == "POST" and path.startswith("/api/v1/agents/") and path.endswith("/profiles"):
+            # Use the same per-boot accidental-mutation interlock as the SPA.
+            # The upstream API exposes it in the settings boot payload.
+            token = self.get("/api/v1/app-state?path=%2Fsettings%2Fagents").get("interimSettingsInterlockToken")
+            if not isinstance(token, str) or not token:
+                raise ValueError("Settings interlock unavailable; profile creation deferred")
+            headers["X-Kandev-Interim-Settings-Interlock"] = token
+        return self.request(path, method, json.dumps(data).encode(), False, "application/json", headers)
 
-    def request(self, path, method, body, raw, content_type):
-        request = Request(self.url + path, data=body, method=method, headers={"Content-Type": content_type} if body is not None else {})
+    def request(self, path, method, body, raw, content_type, headers=None):
+        request_headers = {"Content-Type": content_type} if body is not None else {}
+        request_headers.update(headers or {})
+        request = Request(self.url + path, data=body, method=method, headers=request_headers)
         try:
             with self.opener.open(request, timeout=20) as response:
                 return response.read() if raw else json.load(response)
         except HTTPError as exc:
             print(f"[WARN] Kandev {path} returned HTTP {exc.code}", file=sys.stderr)
             raise
+
+
+def check_restricted_profile(selection, profile):
+    if selection.get("mode") is not None:
+        if (selection["mode"] not in RESTRICTED_MODES or profile.get("mode") != selection["mode"]
+                or profile.get("auto_approve") is not False or profile.get("cli_passthrough")
+                or profile.get("command_prefix") or profile.get("env_vars") or profile.get("auto_fallback")
+                or any(flag.get("enabled") for flag in (profile.get("cli_flags") or []))
+                or profile.get("provider_kind") not in (None, "", "native")):
+            raise ValueError("Restricted profile settings differ; operator review required")
 
 
 def bind_profiles(documents, assignments, agents, identities=None):
@@ -171,6 +226,9 @@ def bind_profiles(documents, assignments, agents, identities=None):
                 profile = resolved[1]
             if profile is None or not profile.get("id"):
                 raise ValueError(f"Enabled profile unavailable: {selection['profile']}")
+            check_restricted_profile(selection, profile)
+            if any(a["type"] == "auto_start_agent" for a in (step.get("events") or {}).get("on_enter", [])) and selection.get("mode") not in RESTRICTED_MODES:
+                raise ValueError("Automated step has no verified restricted profile")
             step["agent_profile"] = {key: value for key, value in {
                 "agent_name": profile["agent_display_name"],
                 "profile_name": profile["name"],
@@ -179,6 +237,50 @@ def bind_profiles(documents, assignments, agents, identities=None):
             }.items() if value is not None}
             bindings[(document["workflows"][0]["name"], step["name"])] = profile.get("id")
     return bindings
+
+
+def provision_profiles(api, assignments, identities):
+    """Explicit, idempotent native-profile creation; never update existing rows."""
+    if api.get("/ready").get("version") != VERSION:
+        raise ValueError("Unsupported profile API version")
+    agents = api.get("/api/v1/agents")["agents"]
+    by_agent = {a["name"]: a for a in agents}
+    created = 0
+    for alias, selection in assignments["profiles"].items():
+        if "provision_from" not in selection:
+            continue
+        agent = by_agent[selection["agent"]]
+        if agent["name"] != "codex-acp" or selection.get("mode") not in RESTRICTED_MODES:
+            raise ValueError("Only verified restricted Codex ACP profiles can be provisioned")
+        mode_info = api.get("/api/v1/agent-models/codex-acp")
+        if mode_info.get("status") != "ok" or selection["mode"] not in {m["id"] for m in mode_info.get("modes", [])}:
+            raise ValueError("Requested mode is not advertised by the installed ACP runtime")
+        source = assignments["profiles"][selection["provision_from"]]
+        identity = identities.get(selection["provision_from"], {})
+        if identity and (identity["agent"] != source["agent"] or identity["profile"] != source["profile"]):
+            raise ValueError("Base identity conflicts with the configured profile")
+        base_profiles = [p for p in agent.get("profiles", []) if p.get("enabled") and (p["id"] == identity.get("id") if identity else p["name"] == source["profile"])]
+        if len(base_profiles) != 1 or source["agent"] != agent["name"] or base_profiles[0].get("provider_kind") not in (None, "", "native") or not base_profiles[0].get("model"):
+            raise ValueError("Native authenticated base profile unavailable")
+        matches = [p for p in agent.get("profiles", []) if p["name"] == selection["profile"]]
+        if len(matches) > 1:
+            raise ValueError("Ambiguous profile name")
+        if not matches:
+            payload = {"name": selection["profile"], "model": base_profiles[0]["model"], "mode": selection["mode"],
+                       "auto_approve": False, "cli_passthrough": False, "auto_fallback": False,
+                       "cli_flags": [], "env_vars": []}
+            api.write(f"/api/v1/agents/{agent['id']}/profiles", "POST", payload)
+            created += 1
+            # Re-read by name. A retry never blindly creates a duplicate.
+            agent = next(a for a in api.get("/api/v1/agents")["agents"] if a["id"] == agent["id"])
+            by_agent[agent["name"]] = agent
+            matches = [p for p in agent.get("profiles", []) if p["name"] == selection["profile"]]
+        if len(matches) != 1 or not matches[0].get("enabled") or matches[0].get("model") != base_profiles[0]["model"]:
+            raise ValueError("Provisioned profile identity or model could not be verified")
+        check_restricted_profile(selection, matches[0])
+        print(f"[OK] {selection['profile']}: {selection['mode']}, automatic approval disabled")
+    print(f"Profiles created: {created}")
+    return 0
 
 
 def canonical(workflow):
@@ -289,6 +391,8 @@ def task_snapshot(api, base, workflow_id):
     active = hidden_sources
     for task in tasks:
         sessions = api.get(f"/api/v1/tasks/{task['id']}/sessions")["sessions"] or []
+        if (task.get("session_count") is not None and task["session_count"] != len(sessions)) or (not sessions and task.get("state") in {"IN_PROGRESS", "RUNNING"}):
+            active = True
         if any(session.get("state") not in {"COMPLETED", "FAILED", "CANCELLED"} for session in sessions):
             active = True
     return {task["id"]: task["workflow_step_id"] for task in tasks}, active
@@ -384,6 +488,20 @@ def safe_changes(desired, actual, steps, bindings):
         changed = {key for key in target.keys() | old.keys() if target.get(key) != old.get(key)}
         if changed - SAFE_FIELDS:
             return None
+        if "events" in changed:
+            try:
+                validate_events(target["events"])
+                validate_events(old["events"])
+            except (ValueError, TypeError, AttributeError):
+                # The API replaces the whole events object. Do not remove
+                # unrelated triggers/actions from a manually edited workflow.
+                return None
+            # Context resets and session-mode changes may be operator-owned.
+            # Preserve them unless the desired definition explicitly retains them.
+            for trigger, actions in old["events"].items():
+                if any(action["type"] in {"reset_agent_context", "set_session_mode"}
+                       and action not in target["events"].get(trigger, []) for action in actions):
+                    return None
         patch = {key: target[key] for key in changed - {"agent_profile"}}
         profile_id = bindings.get((desired["name"], target["name"])) or ""
         if (live.get("agent_profile_id") or "") != profile_id or "agent_profile" in changed:
@@ -549,7 +667,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--validate", "--validate-only", dest="mode", action="store_const", const="validate")
-    for mode in ("dry-run", "apply", "export", "status"):
+    for mode in ("dry-run", "apply", "export", "status", "provision-profiles"):
         modes.add_argument(f"--{mode}", dest="mode", action="store_const", const=mode)
     parser.set_defaults(mode="dry-run")
     parser.add_argument("--recover", action="store_true", help="Recover a complete, verified workflow after interrupted creation")
@@ -561,6 +679,11 @@ def main():
         print("[OK] Local workflow definitions, prompts and assignments validated")
         if args.mode == "validate":
             return 0
+        if args.mode == "provision-profiles":
+            identity_path = STATE_DIR / "profile-identities.json"
+            identities = json.loads(identity_path.read_text()) if identity_path.is_file() else {}
+            with apply_lock(STATE_DIR, True):
+                return provision_profiles(Kandev(args.url), assignments, identities)
         if args.recover and args.mode != "apply":
             parser.error("--recover requires --apply")
         export_dir = args.export_dir or (ROOT / "workflows/exports" if args.mode == "export" else None)

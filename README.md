@@ -96,7 +96,7 @@ python3 -m unittest discover -s tests -v
 
 The defaults are `KANDEV_AUTO_PULL=true`, `KANDEV_AUTO_SYNC=true`, `KANDEV_SYNC_MODE=apply`, `KANDEV_OPEN_BROWSER=true`, `KANDEV_BROWSER=firefox`, `KANDEV_VERIFY_AGENTS=true`, and `KANDEV_GIT_TIMEOUT=15`. Sync modes are `validate`, `dry-run`, `apply`, and `disabled`. `KANDEV_AUTO_SYNC=false` or `--no-sync` also disables reconciliation. Pull uses existing non-interactive Git credentials and a bounded fast-forward-only update. Dirty, non-main, unavailable, or diverged checkouts preserve their local contents. When an update changes startup files, the script reloads once with pull disabled.
 
-See [local configuration](config/README.md) for the installed Quickfix, Feature Development and DevOps workflows. Reconciliation on v0.110.0 creates missing definitions after profile-bound import preview and updates supported prompt, profile, color and session-policy changes in place. Local runtime mappings establish ownership, and pre-update backups preserve the portable definition and IDs. Review unsupported or structural changes manually. A failed reconciliation leaves the service running.
+See [local configuration](config/README.md) for the installed Quickfix, Feature Development and DevOps workflows. Reconciliation on v0.110.0 creates missing definitions after profile-bound import preview and updates supported prompt, profile, color, session-policy and safe entry/exit event changes in place. Local runtime mappings establish ownership, and pre-update backups preserve the portable definition and IDs. Review unsupported or structural changes manually. A failed reconciliation leaves the service running.
 
 ### Development repository connection
 
@@ -105,3 +105,13 @@ The dedicated fine-grained PAT is connected in Default Workspace and the private
 Keep the private repository locator in ignored `config/executors/worktree.local.json`. For another installation, create that file locally with a credential-free HTTPS `repository_url` and restrict it to owner-only permissions. The tracked executor template deliberately leaves the locator blank. See the [release report](status/phase-02.2-release-report.md).
 
 See the [Phase 02.1 implementation report](status/phase-02.1-implementation-report.md), [workflow reconciliation report](status/phase-02.1-workflow-reconciliation.md), and [GitHub verification report](status/phase-02.1-github-verification.md) for evidence and remaining limitations.
+
+## Phase 03.1 workflow execution
+
+Feature Development and DevOps now automatically start restricted Codex profiles on active step entry. Quickfix has the same desired local automation but remains deferred because an existing task session is resumable. All transitions remain manual. Analysis and review use read-only profiles, implementation/testing/publication use workspace-write, and review sessions are fresh. Automatic approval is disabled.
+
+To create an inactive Backlog task, choose the intended workflow, keep Plan Mode off, and select **Create without starting agent** from the dropdown beside **Start task**. Verify that Backlog has no agent turn before progressing. Explicit Start can launch an agent even in Backlog or select the first automated step if no step is selected. The **Prevent auto-start on open** preference is enabled.
+
+Use `python3 scripts/sync-config.py --provision-profiles` to explicitly provision missing restricted profiles, then `--dry-run`, `--apply` and `--status` to reconcile. Ordinary startup does not provision agents or launch tasks. Pull Request entry uses prompt-level validation of manual entry, PASS review and dedicated task branch before publication. Kandev does not expose a manual-entry-only auto-start event predicate or per-step GitHub write ACL.
+
+See the [implementation report](status/phase-03.1-implementation-report.md), [task investigation](status/phase-03.1-task-execution-investigation.md), [workflow diagrams and controls](status/phase-03.1-workflow-automation.md), and [permission report](status/phase-03.1-agent-permissions.md).

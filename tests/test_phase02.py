@@ -43,11 +43,11 @@ class ReconciliationTests(unittest.TestCase):
         self.api.session_state = "COMPLETED"
         quickfix = next(d[1]["workflows"][0] for d in self.docs if d[0] == "quickfix.yaml")
         quickfix["steps"][1]["prompt"] = "Updated investigation prompt"
-        self.assignments["roles"]["Investigation"] = "claude"
+        self.assignments["roles"]["Investigation"] = "reviewer"
         self.assertEqual(self.reconcile(), 0)
         self.assertEqual(self.api.identities(), ids)
         self.assertEqual(self.api.tasks[0]["workflow_step_id"], self.api.steps[quickfix_id][1]["id"])
-        self.assertEqual(self.api.steps[quickfix_id][1]["agent_profile_id"], "claude-id")
+        self.assertEqual(self.api.steps[quickfix_id][1]["agent_profile_id"], "reviewer-id")
         self.assertTrue(list((self.path / "backups").glob("*/workflow.yaml")))
         self.assertEqual(self.reconcile(), 0)
         self.assertEqual(len(self.api.writes), 4)
@@ -101,13 +101,13 @@ class ReconciliationTests(unittest.TestCase):
     def test_verified_profile_identity_survives_rename(self):
         self.assertEqual(self.reconcile(), 0)
         before = copy.deepcopy(self.api.identities())
-        profile = self.api.agents[0]["profiles"][0]
+        profile = next(p for p in self.api.agents[0]["profiles"] if p["id"] == "analyst-id")
         profile["name"] = "Renamed Codex"
         for workflow in self.api.workflows.values():
             for step in workflow["steps"]:
-                if step.get("agent_profile"):
+                if step.get("agent_profile", {}).get("profile_name") == "Codex-Analyst":
                     step["agent_profile"]["profile_name"] = profile["name"]
-        pin = {"codex": {"agent": "codex-acp", "profile": "codexMainModell", "id": "codex-id"}}
+        pin = {"analyst": {"agent": "codex-acp", "profile": "Codex-Analyst", "id": "analyst-id"}}
         (self.path / "runtime/profile-identities.json").write_text(json.dumps(pin))
         self.assertEqual(self.reconcile("status"), 0)
         self.assertEqual(len(self.api.writes), 3)
@@ -130,6 +130,66 @@ class ReconciliationTests(unittest.TestCase):
         for path in (self.path / "backups").glob("*/workflow.yaml"):
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
+    def test_event_updates_preserve_ids_and_unrelated_events(self):
+        desired = copy.deepcopy(self.docs)
+        for _, doc in self.docs:
+            for step in doc["workflows"][0]["steps"]:
+                step["events"] = {}
+        self.assertEqual(self.reconcile(), 0)
+        ids = copy.deepcopy(self.api.identities())
+        self.api.tasks = [{"id": "fixture", "workflow_id": "wf-0", "workflow_step_id": self.api.steps["wf-0"][1]["id"]}]
+        self.docs = desired
+        self.assertEqual(self.reconcile(), 0)
+        self.assertEqual(self.api.identities(), ids)
+        before = len(self.api.writes)
+        self.assertEqual(self.reconcile(), 0)
+        self.assertEqual(len(self.api.writes), before)
+        self.docs[0][1]["workflows"][0]["steps"][1]["prompt"] += "\nAdditional acceptance criteria."
+        self.assertEqual(self.reconcile(), 0)
+        self.assertNotIn("events", self.api.writes[-1][2])
+        self.api.workflows["wf-0"]["steps"][1]["events"]["on_turn_complete"] = [{"type": "move_to_next"}]
+        before = len(self.api.writes)
+        self.assertEqual(self.reconcile(), 1)
+        self.assertEqual(len(self.api.writes), before)
+        self.assertIn("on_turn_complete", self.api.workflows["wf-0"]["steps"][1]["events"])
+        events = self.api.workflows["wf-0"]["steps"][1]["events"]
+        del events["on_turn_complete"]
+        events["on_enter"].insert(0, {"type": "reset_agent_context"})
+        self.assertEqual(self.reconcile(), 1)
+        self.assertEqual(len(self.api.writes), before)
+        self.assertEqual(events["on_enter"][0]["type"], "reset_agent_context")
+
+    def test_source_derived_step_entry_and_creation_model(self):
+        # Simulation of the v0.110.0 SelectAutoStartStep and ordered entry
+        # event dispatch, not a live agent/runtime invocation.
+        for _, doc in self.docs:
+            steps = doc["workflows"][0]["steps"]
+            starts = lambda s: sum(a["type"] == "auto_start_agent" for a in s["events"].get("on_enter", []))
+            self.assertEqual(next(s for s in steps if s["is_start_step"])["name"], "Backlog")
+            self.assertNotEqual(next(s for s in steps if starts(s))["name"], "Backlog")
+            for step in steps:
+                self.assertEqual(starts(step), 0 if step["name"] in SYNC.HUMAN_STEPS else 1)
+                self.assertNotIn("on_turn_complete", step["events"])
+                if step["name"] in SYNC.REVIEW_STEPS:
+                    self.assertEqual(step["profile_session_start_policy"], "new")
+                if step["name"] == "Specification":
+                    self.assertEqual(step["events"]["on_enter"][0]["type"], "enable_plan_mode")
+                    self.assertEqual(step["events"]["on_exit"], [{"type": "disable_plan_mode"}])
+        for events in ({"on_turn_complete": [{"type": "move_to_next"}]}, {"on_enter": [{"type": "auto_start_agent"}, {"type": "auto_start_agent"}]}, {"on_enter": [{"type": "set_session_mode", "config": {"mode": "agent-full-access"}}]}):
+            with self.assertRaises(ValueError):
+                SYNC.validate_events(events)
+
+    def test_restricted_profile_provisioning_is_idempotent(self):
+        self.api.agents[0]["profiles"] = self.api.agents[0]["profiles"][:1]
+        self.assertEqual(SYNC.provision_profiles(self.api, self.assignments, {}), 0)
+        self.assertEqual(len(self.api.writes), 5)
+        for _, _, payload in self.api.writes:
+            self.assertIn(payload["mode"], SYNC.RESTRICTED_MODES)
+            self.assertFalse(payload["auto_approve"])
+            self.assertEqual(payload["env_vars"], [])
+        self.assertEqual(SYNC.provision_profiles(self.api, self.assignments, {}), 0)
+        self.assertEqual(len(self.api.writes), 5)
+
 
 class FakeWorkflowAPI:
     url = "http://127.0.0.1:38429"
@@ -144,9 +204,12 @@ class FakeWorkflowAPI:
         self.fail_import = None
         self.fail_update = None
         self.agents = [
-            {"name": "codex-acp", "profiles": [{"id": "codex-id", "name": "codexMainModell", "agent_display_name": "Codex", "model": "model", "enabled": True}]},
+            {"id": "codex-agent", "name": "codex-acp", "profiles": [{"id": "codex-id", "name": "codexMainModell", "agent_display_name": "Codex", "model": "model", "enabled": True}]},
             {"name": "claude-acp", "profiles": [{"id": "claude-id", "name": "ClaudeMainModell", "agent_display_name": "Claude", "model": "sonnet", "enabled": True}]},
         ]
+        for alias, selection in json.loads((ROOT / "config/agents/assignments.json").read_text())["profiles"].items():
+            if selection.get("mode"):
+                self.agents[0]["profiles"].append({"id": alias + "-id", "name": selection["profile"], "agent_display_name": "Codex", "model": "model", "enabled": True, "mode": selection["mode"], "auto_approve": False})
 
     def identities(self):
         return {key: SYNC.step_ids(steps) for key, steps in self.steps.items()}
@@ -157,6 +220,7 @@ class FakeWorkflowAPI:
         if path == "/api/v1/workspaces": return {"workspaces": [{"name": self.executor["workspace"], "id": "fixture"}]}
         if path == "/api/v1/executors": return {"executors": [{"type": "worktree"}]}
         if path == "/api/v1/agents": return copy.deepcopy({"agents": self.agents})
+        if path == "/api/v1/agent-models/codex-acp": return {"status": "ok", "modes": [{"id": "read-only"}, {"id": "workspace-write"}]}
         if path.startswith("/api/v1/github/status?"): return {"authenticated": False}
         if path.startswith("/api/v1/github/workspace-settings?"): return {"task_git_credentials_mode": "managed"}
         if path.endswith("/repositories"): return {"repositories": []}
@@ -164,7 +228,8 @@ class FakeWorkflowAPI:
         if path.endswith("/automations/export"): return b'{"automations": []}'
         if path.endswith("/workflows/import/preview"):
             doc = json.loads(body)
-            steps = [{"step_position": s["position"], "requested_profile": s["agent_profile"], "matched_profile": {"id": "codex-id" if s["agent_profile"]["agent_name"] == "Codex" else "claude-id", "updated_at": "fixture"}} for s in doc["workflows"][0]["steps"] if "agent_profile" in s]
+            profile_ids = {p["name"]: p["id"] for a in self.agents for p in a["profiles"]}
+            steps = [{"step_position": s["position"], "requested_profile": s["agent_profile"], "matched_profile": {"id": profile_ids[s["agent_profile"]["profile_name"]], "updated_at": "fixture"}} for s in doc["workflows"][0]["steps"] if "agent_profile" in s]
             return {"skipped": [], "steps": steps}
         if path.endswith("/workflows"):
             return {"workflows": [{"id": k, "name": v["name"], "description": v["description"]} for k, v in self.workflows.items()]}
@@ -183,6 +248,10 @@ class FakeWorkflowAPI:
 
     def write(self, path, method, data):
         self.writes.append((path, method, copy.deepcopy(data)))
+        if path.endswith("/profiles"):
+            profile = {**data, "id": "new-" + data["name"], "enabled": True, "agent_display_name": "Codex"}
+            self.agents[0]["profiles"].append(profile)
+            return profile
         if method == "POST":
             workflow = json.loads(data["yaml"])["workflows"][0]
             key = "wf-" + str(len(self.workflows))
@@ -202,7 +271,7 @@ class FakeWorkflowAPI:
         portable.update({k: v for k, v in data.items() if k != "agent_profile_id"})
         if "agent_profile_id" in data:
             p = next(p for a in self.agents for p in a["profiles"] if p["id"] == data["agent_profile_id"])
-            portable["agent_profile"] = {"agent_name": p["agent_display_name"], "profile_name": p["name"], "model": p["model"]}
+            portable["agent_profile"] = {"agent_name": p["agent_display_name"], "profile_name": p["name"], "model": p["model"], "mode": p.get("mode")}
         return copy.deepcopy(step)
 
 

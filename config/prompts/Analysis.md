@@ -1,1 +1,1 @@
-Analyze the task, repository instructions, current behavior, risks and acceptance criteria. Report findings and uncertainties. Do not edit files or perform remote writes.
+Analyze the task, repository instructions, current worktree, risks and acceptance criteria. Report a proposed implementation and validation plan for human Plan Approval. Do not modify files, infrastructure, credentials, permissions or deploy anything. Do not commit, push or create a pull request. Wait for the operator to move the task.
